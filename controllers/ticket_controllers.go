@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/Uncles_Club_Backend/dtos"
 	"github.com/Uncles_Club_Backend/initializers"
@@ -199,7 +200,6 @@ func CreateTicket(w http.ResponseWriter, r *http.Request) {
 		TicketCode:        ticketCode,
 		Signature:         placeholderSig,
 		QRCodeData:        placeholderSig,
-		QRCodeURL:         nil,
 		EventID:           dto.EventID,
 		EventTicketTierID: dto.EventTicketTierID,
 		CustomerID:        dto.CustomerID,
@@ -261,6 +261,68 @@ func CreateTicket(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// normalizeTicketCode returns canonical "UC-" + 12 lowercase hex or empty if invalid.
+func normalizeTicketCode(raw string) string {
+	s := strings.TrimSpace(raw)
+	s = strings.ReplaceAll(s, " ", "")
+	if s == "" {
+		return ""
+	}
+	lower := strings.ToLower(s)
+	const pref = "uc-"
+	var suffix string
+	if strings.HasPrefix(lower, pref) {
+		if len(s) < len(pref) {
+			return ""
+		}
+		suffix = s[len(pref):]
+	} else {
+		suffix = lower
+	}
+	suffix = strings.ToLower(suffix)
+	if len(suffix) != 12 {
+		return ""
+	}
+	for _, c := range suffix {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return ""
+		}
+	}
+	return "UC-" + suffix
+}
+
+func redeemAndRespondGate(w http.ResponseWriter, r *http.Request, db *gorm.DB, ticket *models.Ticket, successMsg string) {
+	w.Header().Set("Content-Type", "application/json")
+	if ticket.Status != models.TicketStatusActive {
+		utils.RespondLocalizedError(w, r, http.StatusBadRequest, utils.ErrKeyTicketGateDenied)
+		return
+	}
+	if ticket.UsedAt != nil {
+		utils.RespondLocalizedError(w, r, http.StatusConflict, utils.ErrKeyTicketAlreadyUsed)
+		return
+	}
+	now := time.Now()
+	res := db.Model(&models.Ticket{}).Where("id = ? AND used_at IS NULL AND status = ?", ticket.ID, models.TicketStatusActive).
+		Updates(map[string]interface{}{"used_at": now})
+	if res.Error != nil {
+		utils.RespondLocalizedErrorLog(w, r, http.StatusInternalServerError, utils.ErrKeyAPIDatabase, res.Error)
+		return
+	}
+	if res.RowsAffected == 0 {
+		utils.RespondLocalizedError(w, r, http.StatusConflict, utils.ErrKeyTicketAlreadyUsed)
+		return
+	}
+	if err := db.Preload("Event").Preload("EventTicketTier").Preload("Customer").First(ticket, ticket.ID).Error; err != nil {
+		utils.RespondLocalizedErrorLog(w, r, http.StatusInternalServerError, utils.ErrKeyAPIDatabase, err)
+		return
+	}
+	_ = json.NewEncoder(w).Encode(dtos.SuccessResponse{
+		Success: true,
+		Data:    dtos.MapTicketToItemDTO(ticket),
+		Message: successMsg,
+	})
+}
+
 // VerifyTicketQR accepts qr_code_data from a scan, verifies HMAC(id, secret), loads the ticket,
 // and ensures the payload matches the row (detects counterfeits without the server secret).
 func VerifyTicketQR(w http.ResponseWriter, r *http.Request) {
@@ -268,6 +330,10 @@ func VerifyTicketQR(w http.ResponseWriter, r *http.Request) {
 
 	if r.Method != http.MethodPost {
 		utils.RespondLocalizedError(w, r, http.StatusMethodNotAllowed, utils.ErrKeyAPIInvalidMethod)
+		return
+	}
+
+	if !utils.RequireGateBearer(w, r) {
 		return
 	}
 
@@ -311,9 +377,44 @@ func VerifyTicketQR(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	json.NewEncoder(w).Encode(dtos.SuccessResponse{
-		Success: true,
-		Data:    dtos.MapTicketToItemDTO(&ticket),
-		Message: "Ticket QR verified successfully",
-	})
+	redeemAndRespondGate(w, r, db, &ticket, "Ticket QR verified and redeemed successfully")
+}
+
+// VerifyTicketByCode looks up a ticket by human-readable ticket_code (Bearer: admin, staff, gatekeeper).
+func VerifyTicketByCode(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+
+	if r.Method != http.MethodPost {
+		utils.RespondLocalizedError(w, r, http.StatusMethodNotAllowed, utils.ErrKeyAPIInvalidMethod)
+		return
+	}
+
+	if !utils.RequireGateBearer(w, r) {
+		return
+	}
+
+	var body dtos.TicketVerifyCodeRequestDTO
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		utils.RespondLocalizedError(w, r, http.StatusBadRequest, utils.ErrKeyTicketParseBody)
+		return
+	}
+
+	code := normalizeTicketCode(body.TicketCode)
+	if code == "" {
+		utils.RespondLocalizedError(w, r, http.StatusBadRequest, utils.ErrKeyTicketGateDenied)
+		return
+	}
+
+	db := initializers.DB
+	var ticket models.Ticket
+	if err := db.Preload("Event").Preload("EventTicketTier").Preload("Customer").Where("ticket_code = ?", code).First(&ticket).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			utils.RespondLocalizedError(w, r, http.StatusBadRequest, utils.ErrKeyTicketGateDenied)
+			return
+		}
+		utils.RespondLocalizedErrorLog(w, r, http.StatusInternalServerError, utils.ErrKeyAPIDatabase, err)
+		return
+	}
+
+	redeemAndRespondGate(w, r, db, &ticket, "Ticket verified and redeemed successfully")
 }

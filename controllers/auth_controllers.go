@@ -19,7 +19,7 @@ func LoginUser(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		json.NewEncoder(w).Encode(dtos.ErrorResponse{
 			Success: false,
-			Error:  "Method not allowed",
+			Error:   "Method not allowed",
 		})
 		return
 	}
@@ -31,9 +31,8 @@ func LoginUser(w http.ResponseWriter, r *http.Request) {
 			Error:   "Invalid request payload",
 		})
 		return
-	} 
-	
-	
+	}
+
 	if loginUserRequestDTO.Email == "" || loginUserRequestDTO.Password == "" {
 		json.NewEncoder(w).Encode(dtos.ErrorResponse{
 			Success: false,
@@ -42,7 +41,17 @@ func LoginUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !isValidEmail(loginUserRequestDTO.Email) {
+	// Same normalization as user/customer create (stored lowercase + trimmed).
+	email := utils.ToLowerEmail(loginUserRequestDTO.Email)
+	if email == "" {
+		json.NewEncoder(w).Encode(dtos.ErrorResponse{
+			Success: false,
+			Error:   "Email and password are required",
+		})
+		return
+	}
+
+	if !isValidEmail(email) {
 		json.NewEncoder(w).Encode(dtos.ErrorResponse{
 			Success: false,
 			Error:   "Invalid email format",
@@ -73,7 +82,7 @@ func LoginUser(w http.ResponseWriter, r *http.Request) {
 	user := models.User{}
 	db := initializers.DB
 
-	db.Where("email = ?", loginUserRequestDTO.Email).First(&user)
+	db.Where("email = ?", email).First(&user)
 
 	if user.ID == 0 {
 		json.NewEncoder(w).Encode(dtos.ErrorResponse{
@@ -135,7 +144,6 @@ func containsNumber(s string) bool {
 	return false
 }
 
-
 func isValidEmail(email string) bool {
 	// Regular expression for validating email format
 	const emailRegex = `^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`
@@ -148,11 +156,9 @@ func RegisterCustomer(w http.ResponseWriter, r *http.Request) {
 
 	if r.Method != http.MethodPost {
 		json.NewEncoder(w).Encode(dtos.ErrorResponse{
-			Error: "Method not allowed",
+			Error:   "Method not allowed",
 			Success: false,
-		});
+		})
 		return
 	}
-
-
 }

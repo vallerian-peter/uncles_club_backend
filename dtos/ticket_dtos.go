@@ -19,6 +19,11 @@ type TicketVerifyQRRequestDTO struct {
 	QRCodeData string `json:"qr_code_data"`
 }
 
+// TicketVerifyCodeRequestDTO is the JSON body for POST /tickets/verify-code.
+type TicketVerifyCodeRequestDTO struct {
+	TicketCode string `json:"ticket_code"`
+}
+
 // ─── Response DTOs (timestamps use CreatedAt / UpdatedAt / DeletedAt like users & customers) ───
 
 // TicketItemDTO is the public JSON shape for GET /tickets and POST /tickets responses.
@@ -30,7 +35,6 @@ type TicketItemDTO struct {
 	TicketCode        string                    `json:"ticket_code"`
 	Signature         string                    `json:"signature"`
 	QRCodeData        string                    `json:"qr_code_data"`
-	QRCodeURL         *string                   `json:"qr_code_url,omitempty"`
 	EventID           uint                      `json:"event_id"`
 	EventTicketTierID uint                      `json:"event_ticket_tier_id"`
 	CustomerID        uint                      `json:"customer_id"`
@@ -73,7 +77,6 @@ func MapTicketToItemDTO(t *models.Ticket) TicketItemDTO {
 		TicketCode:        t.TicketCode,
 		Signature:         t.Signature,
 		QRCodeData:        t.QRCodeData,
-		QRCodeURL:         t.QRCodeURL,
 		EventID:           t.EventID,
 		EventTicketTierID: t.EventTicketTierID,
 		CustomerID:        t.CustomerID,

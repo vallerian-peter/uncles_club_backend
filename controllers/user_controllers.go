@@ -115,7 +115,7 @@ func CreateUser(w http.ResponseWriter, r *http.Request) {
 	if !utils.IsValidRole(requestDTO.Role) {
 		json.NewEncoder(w).Encode(dtos.ErrorResponse{
 			Success: false,
-			Error:   "Invalid role. Must be one of: admin, staff, customer",
+			Error:   "Invalid role. Must be one of: admin, staff, gatekeeper, customer",
 		})
 		return
 	}
@@ -407,7 +407,7 @@ func UpdateUser(w http.ResponseWriter, r *http.Request) {
 		if !utils.IsValidRole(requestDTO.Role) {
 			json.NewEncoder(w).Encode(dtos.ErrorResponse{
 				Success: false,
-				Error:   "Invalid role. Must be one of: admin, staff, customer",
+				Error:   "Invalid role. Must be one of: admin, staff, gatekeeper, customer",
 			})
 			return
 		}

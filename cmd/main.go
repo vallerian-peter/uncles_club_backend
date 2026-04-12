@@ -8,6 +8,7 @@ import (
 
 	"github.com/Uncles_Club_Backend/controllers"
 	"github.com/Uncles_Club_Backend/initializers"
+	"github.com/Uncles_Club_Backend/middleware"
 	"github.com/Uncles_Club_Backend/migrations"
 	"github.com/gorilla/mux"
 )
@@ -28,6 +29,7 @@ func main() {
 	fmt.Println("Starting server...")
 
 	router := mux.NewRouter()
+	router.Use(middleware.AccessLog)
 
 	v1 := router.PathPrefix("/api/v1").Subrouter()
 
@@ -59,7 +61,8 @@ func main() {
 	v1.HandleFunc("/events/{id}", controllers.UpdateEvent).Methods("PUT")
 	v1.HandleFunc("/events/{id}", controllers.DeleteEvent).Methods("DELETE")
 
-	// Tickets (admin: list, issue, gate verify)
+	// Tickets (admin: list, issue, gate verify — verify routes require Bearer JWT + role)
+	v1.HandleFunc("/tickets/verify-code", controllers.VerifyTicketByCode).Methods("POST")
 	v1.HandleFunc("/tickets/verify-qr", controllers.VerifyTicketQR).Methods("POST")
 	v1.HandleFunc("/tickets", controllers.GetTickets).Methods("GET")
 	v1.HandleFunc("/tickets", controllers.CreateTicket).Methods("POST")
@@ -73,5 +76,6 @@ func main() {
 	// Step 5: Start the HTTP server
 	fmt.Printf("Server is running on http://localhost:%s\n", port)
 	fmt.Printf("API endpoints available at http://localhost:%s/api/v1\n", port)
+	fmt.Println("HTTP access log: METHOD path status duration (client) — sign-in uses POST /api/v1/auth/login")
 	log.Fatal(http.ListenAndServe(":"+port, router))
 }

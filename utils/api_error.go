@@ -13,6 +13,9 @@ const (
 	ErrKeyAPIInvalidMethod = "api.invalid_method"
 	ErrKeyAPIDatabase      = "api.database_error"
 
+	ErrKeyAuthInvalidToken = "auth.invalid_token"
+	ErrKeyAuthForbidden    = "auth.forbidden"
+
 	ErrKeyTicketParseBody          = "ticket.parse_body"
 	ErrKeyTicketEventIDRequired    = "ticket.event_id_required"
 	ErrKeyTicketTierIDRequired     = "ticket.tier_id_required"
@@ -31,6 +34,8 @@ const (
 	ErrKeyTicketHMACSecretMissing  = "ticket.hmac_secret_missing"
 	ErrKeyTicketInvalidQR          = "ticket.invalid_qr"
 	ErrKeyTicketNotFound           = "ticket.not_found"
+	ErrKeyTicketAlreadyUsed        = "ticket.already_used"
+	ErrKeyTicketGateDenied         = "ticket.gate_denied"
 )
 
 // errorCatalog maps locale -> message key -> translated string.
@@ -38,6 +43,8 @@ var errorCatalog = map[string]map[string]string{
 	"en": {
 		ErrKeyAPIInvalidMethod:         "Invalid request method.",
 		ErrKeyAPIDatabase:              "A database error occurred. Please try again.",
+		ErrKeyAuthInvalidToken:         "Invalid or missing access token.",
+		ErrKeyAuthForbidden:            "You are not allowed to perform this action.",
 		ErrKeyTicketParseBody:          "Could not read the request body.",
 		ErrKeyTicketEventIDRequired:    "event_id is required.",
 		ErrKeyTicketTierIDRequired:     "event_ticket_tier_id is required.",
@@ -56,6 +63,8 @@ var errorCatalog = map[string]map[string]string{
 		ErrKeyTicketHMACSecretMissing:  "Ticket signing is not configured. Set TICKET_HMAC_SECRET.",
 		ErrKeyTicketInvalidQR:          "Invalid or tampered ticket QR code.",
 		ErrKeyTicketNotFound:           "Ticket not found.",
+		ErrKeyTicketAlreadyUsed:        "This ticket has already been used.",
+		ErrKeyTicketGateDenied:         "Ticket could not be verified. Check the code or contact support.",
 	},
 	"sw": {
 		ErrKeyAPIInvalidMethod:         "Njia ya ombi si sahihi.",
@@ -78,6 +87,10 @@ var errorCatalog = map[string]map[string]string{
 		ErrKeyTicketHMACSecretMissing:  "Utia saini wa tiketi haujasanidiwa. Weka TICKET_HMAC_SECRET.",
 		ErrKeyTicketInvalidQR:          "Msimbo wa QR wa tiketi si sahihi au umebadilishwa.",
 		ErrKeyTicketNotFound:           "Tiketi haijapatikana.",
+		ErrKeyAuthInvalidToken:         "Token si sahihi au haupo.",
+		ErrKeyAuthForbidden:            "Huna ruhusa ya kitendo hiki.",
+		ErrKeyTicketAlreadyUsed:        "Tiketi hii tayari imetumika.",
+		ErrKeyTicketGateDenied:         "Hatukuweza kuthibitisha tiketi. Angalia nambari au wasiliana na msaada.",
 	},
 }
 
